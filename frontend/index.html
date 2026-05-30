@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>动态监视路段路口车流排队长度消散系统</title>
+    <link rel="stylesheet" href="./css/index.css">
+    <script>
+        window._AMapSecurityConfig = {
+            securityJsCode: 'a6c74cd3f0a9f9cfb5f0a3a31bd1e2e2',
+        };
+    </script>
+</head>
+
+<body>
+    <header style="display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: #f1f5f9; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
+        <div style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+            <span style="font-size: 13px; font-weight: 600; color: #64748b;">模式</span>
+            <div style="display: flex; background: #e2e8f0; border-radius: 6px; padding: 3px;">
+                <button 
+                    id="modeNormalBtn" 
+                    onclick="switchMode('normal')"
+                    style="padding: 5px 12px; border: none; border-radius: 4px; font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.2s ease; background: #ffffff; color: #10b981; box-shadow: 0 1px 2px rgba(16, 185, 129, 0.15);"
+                >
+                    平时
+                </button>
+                <button 
+                    id="modeMaintenanceBtn" 
+                    onclick="switchMode('maintenance')"
+                    style="padding: 5px 12px; border: none; border-radius: 4px; font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.2s ease; background: #f8fafc; color: #f59e0b;"
+                >
+                    维护
+                </button>
+            </div>
+        </div>
+        <div style="flex: 1; display: flex; justify-content: center; margin: 0 20px;">
+            <h1 style="font-size: 18px; font-weight: 600; padding: 10px 30px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 10px; box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35); margin: 0;">
+                动态监视路段路口车流排队长度消散系统
+            </h1>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+            <label for="intersectionSelect" style="font-size: 12px; color: #475569; font-weight: 500;">交叉口：</label>
+            <select id="intersectionSelect" style="padding: 4px 8px; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 12px; background: white; color: #334155;">
+                <option value="A">韶赣高速曲江出口</option>
+                <option value="B">韶州大道 - 马坝大道</option>
+            </select>
+            <label for="directionSelect" style="font-size: 12px; color: #475569; font-weight: 500;">方向：</label>
+            <select id="directionSelect" style="padding: 4px 8px; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 12px; background: white; color: #334155;">
+                <option value="N">北</option>
+                <option value="S">南</option>
+                <option value="W">西</option>
+                <option value="E">东</option>
+            </select>
+            <button id="locateBtn" onclick="centerOnSelectedRoad()" style="padding: 5px 12px; background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); color: white; border: none; border-radius: 4px; font-size: 12px; font-weight: 500; cursor: pointer; box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);">定位</button>
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-left: 15px;">
+            <div class="showTime1" style="font-size: 12px; color: #64748b; font-weight: 500;"></div>
+            <div class="showTime2" style="font-size: 12px; color: #64748b; font-weight: 500;"></div>
+        </div>
+    </header>
+    
+    <div style="display: flex; justify-content: center; align-items: center; gap: 20px; padding: 10px 15px; background: #ffffff; border-radius: 8px; margin-bottom: 15px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);">
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <span style="font-size: 13px; font-weight: 500; color: #475569;">路网状态：</span>
+            <div id="roadStatus" style="font-size: 13px; font-weight: 600; color: #43A047;">加载中...</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 5px;">
+                <span style="display: inline-block; width: 20px; height: 4px; background: #43A047; border-radius: 2px;"></span>
+                <span style="font-size: 12px; color: #64748b;">畅通</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 5px;">
+                <span style="display: inline-block; width: 20px; height: 4px; background: #FF9800; border-radius: 2px;"></span>
+                <span style="font-size: 12px; color: #64748b;">缓行</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 5px;">
+                <span style="display: inline-block; width: 20px; height: 4px; background: #E53935; border-radius: 2px;"></span>
+                <span style="font-size: 12px; color: #64748b;">拥堵</span>
+            </div>
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <button onclick="testColorChange()" style="padding: 6px 12px; background: linear-gradient(135deg, #10B981 0%, #059669 100%); color: white; border: none; border-radius: 5px; font-size: 12px; font-weight: 500; cursor: pointer; box-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);">整体渐变</button>
+            <button onclick="testWaveEffect()" style="padding: 6px 12px; background: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%); color: white; border: none; border-radius: 5px; font-size: 12px; font-weight: 500; cursor: pointer; box-shadow: 0 2px 4px rgba(99, 102, 241, 0.3);">道路波浪</button>
+            <button onclick="stopSegmentTest()" style="padding: 6px 12px; background: linear-gradient(135deg, #64748B 0%, #475569 100%); color: white; border: none; border-radius: 5px; font-size: 12px; font-weight: 500; cursor: pointer; box-shadow: 0 2px 4px rgba(100, 116, 139, 0.3);">停止</button>
+        </div>
+    </div>
+
+    <section class="mainbox">
+        <div class="box1">
+            <div class="panel1">
+                <h2>排队长度时变曲线</h2>
+                <div id="queueLengthChart" class="chart"></div>
+            </div>
+            <div class="panel2">
+                <h2>车流量统计</h2>
+                <div id="trafficVolumeChart" class="chart"></div>
+            </div>
+            <div class="panel4">
+                <h2>拥堵等级分布</h2>
+                <div id="congestionLevelChart" class="chart"></div>
+            </div>
+        </div>
+
+        <div class="box2">
+            <div class="map">
+                <h2>交通路口地图</h2>
+                <div id="mapContainer"></div>
+                <div class="legend" style="display:flex;gap:15px;margin-top:8px;font-size:12px;">
+                    <div style="display:flex;align-items:center;gap:5px;"><div style="width:20px;height:10px;background:#00FF00;border-radius:2px;"></div>畅通</div>
+                    <div style="display:flex;align-items:center;gap:5px;"><div style="width:20px;height:10px;background:#FFFF00;border-radius:2px;"></div>拥堵</div>
+                    <div style="display:flex;align-items:center;gap:5px;"><div style="width:20px;height:10px;background:#FF0000;border-radius:2px;"></div>严重拥堵</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="box3">
+            <div class="panel3">
+                <h2>预测排队长度</h2>
+                <div id="predictedQueueLengthChart" class="chart"></div>
+            </div>
+            <div class="panel5">
+                <h2>消散时间预测</h2>
+                <div id="dissipationTimeChart" class="chart"></div>
+            </div>
+        </div>
+    </section>
+
+    <script src="./js/flexible.js"></script>
+    <script src="https://webapi.amap.com/maps?v=1.4.15&key=49e61b82b2884899005780d3851e3cab&plugin=AMap.Driving"></script>
+    <script src="https://webapi.amap.com/loca?v=2.0.0&key=49e61b82b2884899005780d3851e3cab"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
+    <script src="./js/map.js"></script> 
+    <script src="./js/charts.js"></script> 
+
+    <div id="timeControl" style="position:fixed;right:12px;bottom:12px;background:rgba(0,0,0,0.6);color:#fff;padding:8px;border-radius:6px;z-index:1000;min-width:220px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>起点时间：</div>
+            <div id="startLabel">加载中...</div>
+        </div>
+        <input id="startSlider" type="range" min="0" max="287" step="1" value="180" style="width:100%;margin-top:6px;">
+        <div style="margin-top:6px;text-align:right;font-size:12px;opacity:0.8">手动拖动刷新数据（后续可接入实时播放）</div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.protocol + '//' + window.location.hostname + ':8000';
+        let currentMode = 'normal';
+
+        function switchMode(mode) {
+            currentMode = mode;
+            const normalBtn = document.getElementById('modeNormalBtn');
+            const maintenanceBtn = document.getElementById('modeMaintenanceBtn');
+            
+            if (mode === 'normal') {
+                normalBtn.style.background = '#ffffff';
+                normalBtn.style.color = '#10b981';
+                normalBtn.style.boxShadow = '0 2px 4px rgba(16, 185, 129, 0.2)';
+                maintenanceBtn.style.background = '#f8fafc';
+                maintenanceBtn.style.color = '#f59e0b';
+                maintenanceBtn.style.boxShadow = 'none';
+            } else {
+                maintenanceBtn.style.background = '#ffffff';
+                maintenanceBtn.style.color = '#f59e0b';
+                maintenanceBtn.style.boxShadow = '0 2px 4px rgba(245, 158, 11, 0.2)';
+                normalBtn.style.background = '#f8fafc';
+                normalBtn.style.color = '#10b981';
+                normalBtn.style.boxShadow = 'none';
+            }
+            console.log('切换到模式:', mode);
+            const startSlider = document.getElementById('startSlider');
+            if (startSlider) {
+                const startIdx = parseInt(startSlider.value);
+                fetchAndApplyDynamic(startIdx, 120);
+            }
+        }
+
+        function getPredictApiPath() {
+            if (currentMode === 'maintenance') {
+                return '/api/predict_maintenance';
+            }
+            return '/api/predict';
+        }
+
+        async function fetchAndApplyDynamic(start_index=0, duration_minutes=120) {
+            try {
+                const apiPath = getPredictApiPath();
+                const pRes = await fetch(`${API_BASE}${apiPath}?start_index=${start_index}&duration_minutes=${duration_minutes}`);
+                if (!pRes.ok) { console.warn('动态预测接口不可用:', pRes.status); return; }
+                const pJson = await pRes.json();
+                if (pJson.code !== 0 || !pJson.data) { console.warn('动态预测返回格式异常'); return; }
+                const data = pJson.data;
+
+                const nodeKeys = Object.keys(data.nodes || {});
+                if (nodeKeys.length === 0) return;
+                const refNode = data.nodes[nodeKeys[0]];
+                const timestamps = refNode.timestamps || [];
+                const labels = timestamps.map(ts => { try{ const d=new Date(ts); return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }catch(e){ return ts; } });
+
+                const T = timestamps.length;
+                const nodeCount = nodeKeys.length;
+                const queueLenAvg = Array(T).fill(0);
+                const predQueueAvg = Array(T).fill(0);
+                const dissipation = Array(T).fill(0);
+                const congestionLabels = Array(T).fill('轻度拥堵');
+
+                for (let t=0; t<T; t++){
+                    let qsum=0, qcount=0, predsum=0, predcount=0; let congCount=[0,0,0];
+                    for (const nk of nodeKeys){
+                        const node = data.nodes[nk];
+                        const qArr = node.queue_lengths_m || [];
+                        const congArr = node.congestion_levels || [];
+                        if (qArr[t] !== undefined){ qsum += Number(qArr[t]); qcount++; }
+                        if (congArr[t] !== undefined){ congCount[Number(congArr[t])] = (congCount[Number(congArr[t])]||0) + 1; }
+                        if (node.queue_lengths_m && node.queue_lengths_m[t] !== undefined){ predsum += Number(node.queue_lengths_m[t]); predcount++; }
+                        if (typeof node.dissipate_time_min === 'number') dissipation[t] = Math.max(dissipation[t], Number(node.dissipate_time_min));
+                    }
+                    queueLenAvg[t] = qcount? Math.round(qsum / qcount) : null;
+                    predQueueAvg[t] = predcount? Math.round(predsum / predcount) : null;
+                    const maxIdx = congCount.indexOf(Math.max(...congCount));
+                    const mapLabel = {0:'轻度拥堵',1:'中度拥堵',2:'重度拥堵'}[maxIdx] || '轻度拥堵';
+                    congestionLabels[t] = mapLabel;
+                }
+
+                const total = mockData['总路网'] || {};
+                if (labels.length > 0) timeLabels.splice(0, timeLabels.length, ...labels);
+                if (queueLenAvg.some(v=>v!==null)) total.queueLength = queueLenAvg;
+                if (predQueueAvg.some(v=>v!==null)) total.predictedQueueLength = predQueueAvg;
+                if (!total.trafficVolume || total.trafficVolume.length !== labels.length) {
+                    const hasArrivals = nodeKeys.some(k => data.nodes[k] && data.nodes[k].observed_arrivals_per_hour && data.nodes[k].observed_arrivals_per_hour.length === labels.length);
+                    if (hasArrivals) {
+                        total.trafficVolume = labels.map((_, t) => {
+                            let sum = 0;
+                            for (const nk of nodeKeys) {
+                                const arr = data.nodes[nk] && data.nodes[nk].observed_arrivals_per_hour && data.nodes[nk].observed_arrivals_per_hour[t];
+                                if (arr !== undefined && arr !== null) sum += Number(arr);
+                            }
+                            return Math.round(sum);
+                        });
+                    } else {
+                        total.trafficVolume = queueLenAvg.map(v => v ? Math.round(v * 25) : 0);
+                    }
+                }
+                total.congestionLevel = congestionLabels;
+                total.dissipationTime = dissipation;
+                mockData['总路网'] = total;
+
+                if (window.updateAllCharts) window.updateAllCharts('总路网');
+                if (window.updateRoadColorsFromPrediction) {
+                    window.currentPredictionData = data;
+                    window.updateRoadColorsFromPrediction(data);
+                }
+                console.log('已应用动态数据更新');
+            } catch (err) {
+                console.warn('加载动态数据失败，保留静态 mockData', err);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(() => fetchAndApplyDynamic(0, 120), 500);
+        });
+    </script>
+</body>
+
+</html>
